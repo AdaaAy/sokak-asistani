@@ -1,0 +1,21 @@
+// Çalıştırma: node testler/karar.test.js
+const assert = require('assert'); const { Karar, uzaklik, odakPx } = require('../karar.js');
+const G = 720, Y = 1280, F = odakPx(G, Y, 65);
+const kisi = (m, yan = 0, s = 'person', h = 1.7, w = 0.5) => { const cx = G / 2 + yan * F / m, bh = h * F / m, bw = w * F / m; return { sinif: s, guven: 0.8, kutu: [cx - bw / 2, 640 - bh / 2, cx + bw / 2, 640 + bh / 2] }; };
+const T = { ad(n, f) { f(); console.log('✓', n); } };
+const yuru = (k, fn, n, dt = 100, t0 = 0) => { const o = []; for (let i = 0; i < n; i++) { const t = t0 + i * dt; k.guncelle(fn(i, t), G, Y, t); const u = k.uyari(t); if (u) o.push({ t, ...u }); } return o; };
+T.ad('uzaklık bilinen boydan bulunur', () => assert(Math.abs(uzaklik('person', kisi(3).kutu, G, Y, F) - 3) < 0.01));
+T.ad('tek karelik tespit uyarı üretmez', () => assert.equal(yuru(new Karar(), i => i === 0 ? [kisi(1.5)] : [], 10).length, 0));
+T.ad('önünde çok yakın insan üçüncü karede kritik uyarı verir', () => { const o = yuru(new Karar(), () => [kisi(1.8)], 5); assert.equal(o[0].metin, 'Dur! Önünde insan var, çok yakın.'); assert.equal(o[0].t, 200); assert(o[0].kritik); });
+T.ad('bir kare kaçsa da uyarı gelir', () => assert.equal(yuru(new Karar(), i => i === 1 ? [] : [kisi(1.8)], 5).length, 1));
+T.ad('yandaki uzak insan söylenmez', () => assert.equal(yuru(new Karar(), () => [kisi(4, 1.5)], 20).length, 0));
+T.ad('yandaki çok yakın engelin yönü doğru', () => assert.equal(yuru(new Karar(), () => [kisi(1.9, -0.9)], 5)[0].metin, 'Solunda insan var, çok yakın.'));
+T.ad('aynı uyarı 6 sn dolmadan yinelenmez', () => { const o = yuru(new Karar(), () => [kisi(4)], 100); assert.deepEqual(o.map(x => x.t), [200, 6200]); });
+T.ad('yaklaşınca sıradan uyarı kritiğe döner', () => { const o = yuru(new Karar(), (i) => [kisi(4 - i * 0.12)], 25); assert.equal(o[0].kritik, false); assert(o.some(x => x.kritik)); });
+T.ad('hızla gelen araba haber verilir', () => { const o = yuru(new Karar(), i => [kisi(16 - i * 0.6, 3, 'car', 1.5, 1.8)], 15); assert.equal(o[0].metin, 'Sağdan araba yaklaşıyor.'); });
+T.ad('duran araba yaklaşıyor sayılmaz (yürüme hızı)', () => assert(!yuru(new Karar(), i => [kisi(14 - i * 0.12, 3, 'car', 1.5, 1.8)], 40).some(x => /yaklaşıyor/.test(x.metin))));
+T.ad('anlat: boşken yol açık demez', () => assert((k => (k.guncelle([], G, Y, 0), /boş olduğu anlamına gelmez/.test(k.anlat(100))))(new Karar())));
+T.ad('anlat: sayar ve yönlere ayırır', () => { const k = new Karar(); yuru(k, () => [kisi(3), kisi(8, -3), kisi(8.2, -2), kisi(9, 3.2, 'car', 1.5, 1.8)], 4); assert.equal(k.anlat(), 'Önünde yakında bir insan var. Solunda iki insan var. Sağında bir araba var.'); });
+T.ad('trafik ışığı kendiliğinden söylenmez', () => assert.equal(yuru(new Karar(), () => [kisi(2, 0, 'traffic light', 0.9, 0.3)], 10).length, 0));
+T.ad('kare işlenmeden ya da görüntü bayatken çevre anlatmaz', () => { const k = new Karar(); assert(/güncel görüntü yok/.test(k.anlat(0))); yuru(k, () => [kisi(3)], 4); assert(/güncel görüntü yok/.test(k.anlat(9000))); });
+T.ad('saniyede bir kare işleyen yavaş cihazda da uyarı gelir', () => assert(yuru(new Karar(), () => [kisi(1.8)], 6, 1000).length > 0));
