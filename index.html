@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sokak Asistanı</title>
+<meta name="claude:search" content="Telefon kamerasıyla çevredeki insan, araç ve engelleri tanıyıp Türkçe sesle uyaran sokak asistanı demosu. Kullanıcı kamerayı başlatır, ekrana dokununca çevresi anlatılır. Siyah zemin, sarı düğmeler. Görme engelli navigasyon prototipi, nesne tespiti.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="simge.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:18px/1.4 system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+[hidden]{display:none!important}
+button,select,input{font:inherit}
+button{min-height:56px;border:0;border-radius:12px;padding:10px 18px;font-weight:700;cursor:pointer;background:#2b2b2b;color:#fff}
+button.ana{background:#ffd400;color:#000}
+:focus-visible{outline:4px solid #4db8ff;outline-offset:2px}
+#sahne{position:relative;flex:1;min-height:0;background:#000}
+#video,#cizim{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#anlatAlani{position:absolute;inset:0;width:100%;height:100%;background:none;border-radius:0}
+#teknik{position:absolute;left:8px;top:8px;margin:0;padding:6px 10px;background:#000c;border-radius:8px;font:14px/1.45 ui-monospace,monospace;white-space:pre;pointer-events:none}
+#soz{min-height:92px;padding:14px 16px;font-size:26px;line-height:1.25;font-weight:700;background:#111;display:flex;align-items:center}
+#soz.kritik{background:#d3121b}
+#soz.normal{background:#ffd400;color:#000}
+nav{display:flex;gap:8px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#000}
+nav button{flex:1}
+nav #ayarDugme{flex:0 0 auto}
+#giris{position:absolute;inset:0;background:#000;overflow:auto;padding:24px 20px;display:flex;flex-direction:column;gap:16px;justify-content:center;max-width:640px;margin:auto}
+#giris h1{font-size:40px;line-height:1.05;margin:0;color:#ffd400}
+#giris p{margin:0}
+#giris .uyari{border:2px solid #ffd400;border-radius:12px;padding:12px 14px}
+dialog{background:#161616;color:#fff;border:1px solid #555;border-radius:16px;width:min(560px,94vw);max-height:90dvh;overflow:auto}
+dialog label{display:block;margin:14px 0 4px;font-weight:700}
+dialog select,dialog input[type=range]{width:100%;min-height:44px}
+dialog select{background:#000;color:#fff;border:1px solid #888;border-radius:8px;padding:8px}
+dialog .satir{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+dialog .satir button{flex:1 1 200px}
+dialog p{font-size:16px;color:#ccc;margin:6px 0}
+label.kutu{display:flex;gap:12px;align-items:center;min-height:44px}
+label.kutu input{width:24px;height:24px}
+</style>
+</head>
+<body>
+<main id="sahne">
+  <video id="video" playsinline muted></video>
+  <canvas id="cizim" aria-hidden="true"></canvas>
+  <pre id="teknik" hidden aria-hidden="true"></pre>
+  <button id="anlatAlani" aria-label="Çevremi anlat" hidden></button>
+  <section id="giris">
+    <h1>Sokak Asistanı</h1>
+    <p>Telefonu göğüs hizasında, arka kamera ileriye bakacak şekilde tutun. Uygulama önünüzdeki insan, araç ve engelleri sesle haber verir. Ekrana dokununca çevrenizi anlatır.</p>
+    <p class="uyari">Bu bir araştırma prototipidir. Her engeli göremez; sessiz kalması yolun boş olduğu anlamına gelmez. Beyaz bastonun ya da refakatçinin yerini tutmaz.</p>
+    <button class="ana" id="kameraDugme">Kamerayla başlat</button>
+    <button id="videoDugme">Kayıtlı video ile dene</button>
+    <p id="durum" role="status"></p>
+  </section>
+</main>
+<div id="soz" aria-hidden="true">Hazır değil</div>
+<nav>
+  <button class="ana" id="anlatDugme" disabled>Çevremi anlat</button>
+  <button id="durDugme" disabled>Durdur</button>
+  <button id="ayarDugme">Ayarlar</button>
+</nav>
+<input type="file" id="dosya" accept="video/*" hidden>
+<dialog id="ayarlar" aria-labelledby="ayarBaslik">
+  <h2 id="ayarBaslik" style="margin:0">Ayarlar</h2>
+  <label for="model">Model</label>
+  <select id="model">
+    <option value="otomatik">Otomatik (cihaz hızına göre)</option>
+    <option value="hizli">Hızlı: insan, araç, bisiklet ve benzeri</option>
+    <option value="kapsamli">Geniş: ek olarak çöp kutusu, koni, duba, direk, merdiven</option>
+  </select>
+  <label for="hiz">Konuşma hızı</label>
+  <input type="range" id="hiz" min="0.8" max="2" step="0.1">
+  <label class="kutu"><input type="checkbox" id="teknikAc"> Teknik bilgileri göster</label>
+  <label class="kutu"><input type="checkbox" id="sesAc"> Sesli uyarı</label>
+  <p>Uzaklık ayarı: 1,70 m boyunda biri kameradan tam 3 m uzakta, baştan ayağa kadrajda dururken düğmeye basın.</p>
+  <div class="satir"><button id="kalibre">Kamerayı ayarla (3 m)</button><button id="kayit">Ölçüm kaydını indir</button></div>
+  <p id="ayarNot" role="status"></p>
+  <div class="satir"><button class="ana" id="kapat">Kapat</button></div>
+</dialog>
+<script src="karar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
